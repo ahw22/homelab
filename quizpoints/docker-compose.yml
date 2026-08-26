@@ -1,0 +1,32 @@
+services:
+  quizpoints:
+    build: .
+    image: quizpoints:latest
+    container_name: quizpoints
+    restart: unless-stopped
+    env_file:
+      - .env
+    volumes:
+      - quizdata:/data
+    networks:
+      - public
+    labels:
+      - "traefik.enable=true"
+      - "traefik.docker.network=public"
+      - "traefik.http.routers.quizpoints.entrypoints=http"
+      - "traefik.http.routers.quizpoints.rule=Host(`quizpoints.ahwz.dev`)"
+      - "traefik.http.middlewares.quizpoints-https-redirect.redirectscheme.scheme=https"
+      - "traefik.http.routers.quizpoints.middlewares=quizpoints-https-redirect"
+      - "traefik.http.routers.quizpoints-secure.entrypoints=https"
+      - "traefik.http.routers.quizpoints-secure.rule=Host(`quizpoints.ahwz.dev`)"
+      - "traefik.http.routers.quizpoints-secure.tls=true"
+      - "traefik.http.routers.quizpoints-secure.tls.certresolver=cloudflare"
+      - "traefik.http.routers.quizpoints-secure.service=quizpoints"
+      - "traefik.http.services.quizpoints.loadbalancer.server.port=8000"
+
+networks:
+  public:
+    external: true
+
+volumes:
+  quizdata:
