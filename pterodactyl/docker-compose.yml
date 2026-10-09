@@ -1,7 +1,7 @@
 ---
 services:
   db:
-    image: mariadb:latest
+    image: mariadb:13.0.2 # pinned: :latest jumped 12 -> 13 unattended; upgrade deliberately (dump, bump, mariadb-upgrade)
     container_name: pterodactyl_mariadb
     restart: unless-stopped
     command: --default-authentication-plugin=mysql_native_password

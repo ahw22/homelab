@@ -6,7 +6,7 @@ services:
     environment:
       APP_URL: https://beszel.ahwz.dev
     ports:
-      - 8090:8090
+      - 127.0.0.1:8090:8090
     volumes:
       - ./beszel_data:/beszel_data
       - ./beszel_socket:/beszel_socket
@@ -24,6 +24,7 @@ services:
       - "traefik.http.routers.beszel-secure.tls=true"
       - "traefik.http.routers.beszel-secure.tls.certresolver=cloudflare"
       - "traefik.http.routers.beszel-secure.service=beszel"
+      - "traefik.http.routers.beszel-secure.middlewares=authelia@docker"
       - "traefik.http.services.beszel.loadbalancer.server.port=8090"
     healthcheck:
        test: ['CMD', '/beszel', 'health', '--url', 'http://localhost:8090']
