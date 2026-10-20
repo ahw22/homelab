@@ -1,0 +1,403 @@
+{
+ "apiVersion": 1,
+ "groups": [
+  {
+   "orgId": 1,
+   "name": "homelab-logs",
+   "folder": "Homelab",
+   "interval": "1m",
+   "rules": [
+    {
+     "uid": "ssh-outside",
+     "title": "SSH login from outside LAN/Tailscale",
+     "condition": "C",
+     "for": "0s",
+     "isPaused": false,
+     "noDataState": "OK",
+     "execErrState": "Error",
+     "labels": {
+      "severity": "critical"
+     },
+     "annotations": {
+      "summary": "Someone logged in over SSH from an address outside your LAN and Tailscale.",
+      "description": "Check the Authelia and SSH sign-ins panel on the Server overview dashboard. If it wasn't you, change the key and investigate."
+     },
+     "data": [
+      {
+       "refId": "A",
+       "relativeTimeRange": {
+        "from": 600,
+        "to": 0
+       },
+       "datasourceUid": "loki",
+       "model": {
+        "refId": "A",
+        "expr": "sum(count_over_time({unit=\"sshd.service\"} |~ \"Accepted (publickey|password|keyboard-interactive)\" !~ \"from (192\\\\.168\\\\.|100\\\\.(6[4-9]|[7-9][0-9]|1[01][0-9]|12[0-7])\\\\.)\" [5m]))",
+        "queryType": "range",
+        "editorMode": "code"
+       }
+      },
+      {
+       "refId": "B",
+       "datasourceUid": "__expr__",
+       "model": {
+        "refId": "B",
+        "type": "reduce",
+        "expression": "A",
+        "reducer": "last",
+        "settings": {
+         "mode": "replaceNN",
+         "replaceWithValue": 0
+        }
+       }
+      },
+      {
+       "refId": "C",
+       "datasourceUid": "__expr__",
+       "model": {
+        "refId": "C",
+        "type": "threshold",
+        "expression": "B",
+        "conditions": [
+         {
+          "evaluator": {
+           "type": "gt",
+           "params": [
+            0
+           ]
+          }
+         }
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "uid": "oom-kill",
+     "title": "Out-of-memory kill",
+     "condition": "C",
+     "for": "0s",
+     "isPaused": false,
+     "noDataState": "OK",
+     "execErrState": "Error",
+     "labels": {
+      "severity": "critical"
+     },
+     "annotations": {
+      "summary": "The kernel killed a process because RAM ran out.",
+      "description": "Search {source=\"journal\"} |~ \"oom\" in Grafana to see which process. Ollama is the most likely cause."
+     },
+     "data": [
+      {
+       "refId": "A",
+       "relativeTimeRange": {
+        "from": 600,
+        "to": 0
+       },
+       "datasourceUid": "loki",
+       "model": {
+        "refId": "A",
+        "expr": "sum(count_over_time({source=\"journal\"} |~ \"(?i)out of memory|oom-kill\" [5m]))",
+        "queryType": "range",
+        "editorMode": "code"
+       }
+      },
+      {
+       "refId": "B",
+       "datasourceUid": "__expr__",
+       "model": {
+        "refId": "B",
+        "type": "reduce",
+        "expression": "A",
+        "reducer": "last",
+        "settings": {
+         "mode": "replaceNN",
+         "replaceWithValue": 0
+        }
+       }
+      },
+      {
+       "refId": "C",
+       "datasourceUid": "__expr__",
+       "model": {
+        "refId": "C",
+        "type": "threshold",
+        "expression": "B",
+        "conditions": [
+         {
+          "evaluator": {
+           "type": "gt",
+           "params": [
+            0
+           ]
+          }
+         }
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "uid": "container-fatal",
+     "title": "Container logged fatal or panic",
+     "condition": "C",
+     "for": "0s",
+     "isPaused": false,
+     "noDataState": "OK",
+     "execErrState": "Error",
+     "labels": {
+      "severity": "warning"
+     },
+     "annotations": {
+      "summary": "A container logged a fatal error or panic: {{ $labels.container }}.",
+      "description": "Open the container's logs in Grafana Explore around this time."
+     },
+     "data": [
+      {
+       "refId": "A",
+       "relativeTimeRange": {
+        "from": 600,
+        "to": 0
+       },
+       "datasourceUid": "loki",
+       "model": {
+        "refId": "A",
+        "expr": "sum by (container) (count_over_time({source=\"docker\"} != `rule_uid=` |~ `(?i)\\b(fatal|panic)\\b` [5m]))",
+        "queryType": "range",
+        "editorMode": "code"
+       }
+      },
+      {
+       "refId": "B",
+       "datasourceUid": "__expr__",
+       "model": {
+        "refId": "B",
+        "type": "reduce",
+        "expression": "A",
+        "reducer": "last",
+        "settings": {
+         "mode": "replaceNN",
+         "replaceWithValue": 0
+        }
+       }
+      },
+      {
+       "refId": "C",
+       "datasourceUid": "__expr__",
+       "model": {
+        "refId": "C",
+        "type": "threshold",
+        "expression": "B",
+        "conditions": [
+         {
+          "evaluator": {
+           "type": "gt",
+           "params": [
+            0
+           ]
+          }
+         }
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "uid": "app-5xx",
+     "title": "Apps returning server errors",
+     "condition": "C",
+     "for": "0s",
+     "isPaused": false,
+     "noDataState": "OK",
+     "execErrState": "Error",
+     "labels": {
+      "severity": "warning"
+     },
+     "annotations": {
+      "summary": "{{ $labels.router }} answered more than 10 requests with a server error in 5 minutes.",
+      "description": "Check that app's container logs in Grafana."
+     },
+     "data": [
+      {
+       "refId": "A",
+       "relativeTimeRange": {
+        "from": 600,
+        "to": 0
+       },
+       "datasourceUid": "loki",
+       "model": {
+        "refId": "A",
+        "expr": "sum by (router) (count_over_time({source=\"traefik\"} | regexp `\"[A-Z]+ [^\"]*\" (?P<status>\\d{3}) [^\"]*\"[^\"]*\" \"[^\"]*\" \\d+ \"(?P<router>[^\"]+)\"` | status=~\"5..\" [5m]))",
+        "queryType": "range",
+        "editorMode": "code"
+       }
+      },
+      {
+       "refId": "B",
+       "datasourceUid": "__expr__",
+       "model": {
+        "refId": "B",
+        "type": "reduce",
+        "expression": "A",
+        "reducer": "last",
+        "settings": {
+         "mode": "replaceNN",
+         "replaceWithValue": 0
+        }
+       }
+      },
+      {
+       "refId": "C",
+       "datasourceUid": "__expr__",
+       "model": {
+        "refId": "C",
+        "type": "threshold",
+        "expression": "B",
+        "conditions": [
+         {
+          "evaluator": {
+           "type": "gt",
+           "params": [
+            10
+           ]
+          }
+         }
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "uid": "authelia-failed",
+     "title": "Failed Authelia logins",
+     "condition": "C",
+     "for": "0s",
+     "isPaused": false,
+     "noDataState": "OK",
+     "execErrState": "Error",
+     "labels": {
+      "severity": "warning"
+     },
+     "annotations": {
+      "summary": "5 or more failed logins at auth.ahwz.dev in 10 minutes.",
+      "description": "Possible password guessing. See the Authelia and SSH sign-ins panel."
+     },
+     "data": [
+      {
+       "refId": "A",
+       "relativeTimeRange": {
+        "from": 900,
+        "to": 0
+       },
+       "datasourceUid": "loki",
+       "model": {
+        "refId": "A",
+        "expr": "sum(count_over_time({container=\"authelia\"} |~ \"(?i)unsuccessful.*authentication\" [10m]))",
+        "queryType": "range",
+        "editorMode": "code"
+       }
+      },
+      {
+       "refId": "B",
+       "datasourceUid": "__expr__",
+       "model": {
+        "refId": "B",
+        "type": "reduce",
+        "expression": "A",
+        "reducer": "last",
+        "settings": {
+         "mode": "replaceNN",
+         "replaceWithValue": 0
+        }
+       }
+      },
+      {
+       "refId": "C",
+       "datasourceUid": "__expr__",
+       "model": {
+        "refId": "C",
+        "type": "threshold",
+        "expression": "B",
+        "conditions": [
+         {
+          "evaluator": {
+           "type": "gte",
+           "params": [
+            5
+           ]
+          }
+         }
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "uid": "nextcloud-errors",
+     "title": "Nextcloud errors",
+     "condition": "C",
+     "for": "0s",
+     "isPaused": false,
+     "noDataState": "OK",
+     "execErrState": "Error",
+     "labels": {
+      "severity": "warning"
+     },
+     "annotations": {
+      "summary": "Nextcloud logged more than 5 errors in 15 minutes.",
+      "description": "Search {source=\"nextcloud\"} in Grafana Explore."
+     },
+     "data": [
+      {
+       "refId": "A",
+       "relativeTimeRange": {
+        "from": 1200,
+        "to": 0
+       },
+       "datasourceUid": "loki",
+       "model": {
+        "refId": "A",
+        "expr": "sum(count_over_time({source=\"nextcloud\"} |~ `\"level\":[34]` [15m]))",
+        "queryType": "range",
+        "editorMode": "code"
+       }
+      },
+      {
+       "refId": "B",
+       "datasourceUid": "__expr__",
+       "model": {
+        "refId": "B",
+        "type": "reduce",
+        "expression": "A",
+        "reducer": "last",
+        "settings": {
+         "mode": "replaceNN",
+         "replaceWithValue": 0
+        }
+       }
+      },
+      {
+       "refId": "C",
+       "datasourceUid": "__expr__",
+       "model": {
+        "refId": "C",
+        "type": "threshold",
+        "expression": "B",
+        "conditions": [
+         {
+          "evaluator": {
+           "type": "gt",
+           "params": [
+            5
+           ]
+          }
+         }
+        ]
+       }
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}
