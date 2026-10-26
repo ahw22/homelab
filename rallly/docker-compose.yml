@@ -1,6 +1,6 @@
 services:
   rallly_db:
-    image: postgres:14.2
+    image: postgres:14.24
     restart: always
     volumes:
       - db-data:/var/lib/postgresql/data
@@ -8,7 +8,7 @@ services:
       - POSTGRES_PASSWORD=${POSTGRES_PASSWORD}
       - POSTGRES_DB=db
     networks:
-      - public
+      - internal
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U postgres"]
       interval: 5s
@@ -21,14 +21,13 @@ services:
     restart: always
     depends_on:
       - rallly_db
-    ports:
-      - 3000:3000
     environment:
       - DATABASE_URL=postgres://postgres:${POSTGRES_PASSWORD}@rallly_db/db
     env_file:
       - config.env
     networks:
       - public
+      - internal
     labels:
       - "traefik.enable=true"
       - "traefik.http.routers.rallly.entrypoints=http"
@@ -39,6 +38,8 @@ services:
       - "traefik.http.routers.rallly-secure.rule=Host(`rallly.ahwz.dev`)"
       - "traefik.http.routers.rallly-secure.tls=true"
       - "traefik.http.routers.rallly-secure.service=rallly"
+      # Temporary (2026-10-26): Authelia in front until upstream fixes the bundled fast-xml-parser/undici CVEs
+      - "traefik.http.routers.rallly-secure.middlewares=authelia@docker"
       - "traefik.http.services.rallly.loadbalancer.server.port=3000"
       - "traefik.docker.network=public"
 
@@ -48,3 +49,5 @@ volumes:
 networks:
   public:
     external: true
+  internal:
+    internal: true

@@ -21,13 +21,19 @@ services:
       - 'traefik.http.middlewares.authelia-basic.forwardAuth.trustForwardHeader=true'
       - 'traefik.http.middlewares.authelia-basic.forwardAuth.authResponseHeaders=Remote-User,Remote-Groups,Remote-Name,Remote-Email'
       - 'traefik.http.services.authelia.loadbalancer.server.port=9091'
-    ports:
-      - 9091:9091
     restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "/app/healthcheck.sh"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 60s
+      start_interval: 2s
     environment:
       - TZ=Europe/Vienna
-    healthcheck:
-      disable: true
+      # run as hazardoussheep instead of root; the entrypoint hands /config to this user on start
+      - PUID=1000
+      - PGID=1001
 
   redis:
     image: redis:alpine
@@ -35,10 +41,17 @@ services:
     volumes:
       - /home/hazardoussheep/projects/redis:/data
     networks:
-      - public
+      - internal
     expose:
       - 6379
     restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli ping | grep -q PONG"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+      start_interval: 2s
     environment:
       - TZ=Europe/Vienna
 
@@ -46,3 +59,5 @@ services:
 networks:
   public:
     external: true
+  internal:
+    internal: true

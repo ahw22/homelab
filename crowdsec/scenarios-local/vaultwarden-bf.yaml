@@ -1,0 +1,28 @@
+# Failed Vaultwarden logins, detected from Traefik's access log (same reason as
+# authelia-bf.yaml: Vaultwarden's own log would record a Cloudflare address).
+# A wrong master password answers 400 on the token endpoint. A login with 2FA
+# also sees one 400 (the "2FA required" step), which the capacity allows for.
+# Wrong admin-panel token answers 401 on POST /admin.
+type: leaky
+name: local/vaultwarden-bf
+description: "Repeated failed Vaultwarden logins (token endpoint 400 or admin 401)"
+filter: >-
+  evt.Meta.log_type == 'http_access-log' &&
+  evt.Meta.traefik_router_name == 'vaultwarden-secure@docker' &&
+  evt.Meta.http_verb == 'POST' &&
+  ((evt.Meta.http_path startsWith '/identity/connect/token' && evt.Meta.http_status == '400') ||
+   (evt.Meta.http_path matches '^/admin/?$' && evt.Meta.http_status == '401'))
+groupby: evt.Meta.source_ip
+capacity: 5
+leakspeed: 1m
+blackhole: 5m
+labels:
+  service: http
+  type: bruteforce
+  behavior: "http:bruteforce"
+  label: "Vaultwarden bruteforce"
+  remediation: true
+  confidence: 3
+  spoofable: 0
+  classification:
+    - attack.T1110

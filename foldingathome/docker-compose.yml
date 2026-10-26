@@ -13,6 +13,13 @@ services:
     volumes:
       - ./data:/config
     restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS -o /dev/null http://localhost:7396/"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 60s
+      start_interval: 2s
     networks:
       - public
     labels:

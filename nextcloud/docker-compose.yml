@@ -12,6 +12,13 @@ services:
       - /home/hazardoussheep/projects/nextcloud/data:/data
     # - /home/hazardoussheep/youtube-dl:/youtube
     restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS -o /dev/null http://localhost/status.php"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 120s
+      start_interval: 2s
     deploy:
       resources:
         limits:
@@ -20,22 +27,52 @@ services:
         reservations:
           cpus: '0.5'
           memory: 512M
+    depends_on:
+      nextcloud-db:
+        condition: service_healthy
     networks:
       - public
+      - db
     labels:
       - "traefik.enable=true"
       - "traefik.http.routers.nextcloud.entrypoints=http"
       - "traefik.http.routers.nextcloud.rule=Host(`nextcloud.ahwz.dev`)"
-      - "traefik.http.middlewares.nextcloud-https-redirect.redirectscheme.scheme=websecure"
+      - "traefik.http.middlewares.nextcloud-https-redirect.redirectscheme.scheme=https"
       - "traefik.http.routers.nextcloud.middlewares=nextcloud-https-redirect"
       - "traefik.http.routers.nextcloud-secure.entrypoints=https"
       - "traefik.http.routers.nextcloud-secure.rule=Host(`nextcloud.ahwz.dev`)"
       - "traefik.http.routers.nextcloud-secure.tls=true"
       - "traefik.http.routers.nextcloud-secure.service=nextcloud"
+      # HSTS (Nextcloud's admin overview wants at least 15552000s = 180 days)
+      - "traefik.http.middlewares.nextcloud-hsts.headers.stsSeconds=15552000"
+      - "traefik.http.middlewares.nextcloud-hsts.headers.stsIncludeSubdomains=true"
+      - "traefik.http.routers.nextcloud-secure.middlewares=nextcloud-hsts"
       - "traefik.http.services.nextcloud.loadbalancer.server.port=80"
       - "traefik.docker.network=public"
+
+  # Nextcloud's database (moved off SQLite on 10 Oct 2026). Only Nextcloud can reach it.
+  nextcloud-db:
+    image: postgres:17 # pinned major version; upgrade deliberately (dump, bump, restore)
+    container_name: nextcloud-db
+    environment:
+      - POSTGRES_DB=nextcloud
+      - POSTGRES_USER=nextcloud
+      - POSTGRES_PASSWORD=${NEXTCLOUD_DB_PASSWORD}
+      - TZ=Europe/Vienna
+    volumes:
+      - /home/hazardoussheep/projects/nextcloud/postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U nextcloud -d nextcloud"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+    networks:
+      - db
 
 networks:
   public:
     external: true
+  db:
+    internal: true
 

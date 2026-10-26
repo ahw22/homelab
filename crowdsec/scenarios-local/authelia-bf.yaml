@@ -1,0 +1,27 @@
+# Failed Authelia logins, detected from Traefik's access log. Authelia's own log
+# can't be used: it takes the client IP from the leftmost X-Forwarded-For entry,
+# which a visitor can forge through Cloudflare. Traefik's log gives CrowdSec the
+# address Cloudflare appended.
+type: leaky
+name: local/authelia-bf
+description: "Repeated failed Authelia logins (1FA or 2FA answered 401)"
+filter: >-
+  evt.Meta.log_type == 'http_access-log' &&
+  evt.Meta.traefik_router_name == 'authelia@docker' &&
+  evt.Meta.http_verb == 'POST' &&
+  evt.Meta.http_status == '401' &&
+  evt.Meta.http_path matches '^/api/(firstfactor|secondfactor)'
+groupby: evt.Meta.source_ip
+capacity: 5
+leakspeed: 1m
+blackhole: 5m
+labels:
+  service: http
+  type: bruteforce
+  behavior: "http:bruteforce"
+  label: "Authelia bruteforce"
+  remediation: true
+  confidence: 3
+  spoofable: 0
+  classification:
+    - attack.T1110

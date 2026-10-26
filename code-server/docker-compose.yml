@@ -27,9 +27,17 @@ services:
       - "traefik.http.routers.code-server-secure.rule=Host(`code-server.ahwz.dev`)"
       - "traefik.http.routers.code-server-secure.tls=true"
       - "traefik.http.routers.code-server-secure.service=code-server"
+      - "traefik.http.routers.code-server-secure.middlewares=authelia@docker"
       - "traefik.http.services.code-server.loadbalancer.server.port=8443"
       - "traefik.docker.network=public"
     restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS -o /dev/null http://localhost:8443/healthz"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 60s
+      start_interval: 2s
 
 networks:
   public:
