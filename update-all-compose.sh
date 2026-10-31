@@ -3,7 +3,9 @@ set -euo pipefail
 
 BASE_DIR="$(pwd)"
 DRY_RUN=false
-NO_DOWN=false
+NO_DOWN=true
+USE_DEFAULT_EXCLUDES=true
+DEFAULT_EXCLUDES=('quizpoints*')
 EXCLUDES=()
 
 # ---------- ARG PARSING ----------
@@ -15,8 +17,15 @@ for arg in "$@"; do
         --no-down)
             NO_DOWN=true
             ;;
+        --down)
+            NO_DOWN=false
+            ;;
         --exclude=*)
-            IFS=',' read -r -a EXCLUDES <<< "${arg#*=}"
+            IFS=',' read -r -a NEW_EXCLUDES <<< "${arg#*=}"
+            EXCLUDES+=("${NEW_EXCLUDES[@]}")
+            ;;
+        --no-default-excludes)
+            USE_DEFAULT_EXCLUDES=false
             ;;
         *)
             echo "Unknown option: $arg"
@@ -24,6 +33,8 @@ for arg in "$@"; do
             ;;
     esac
 done
+
+$USE_DEFAULT_EXCLUDES && EXCLUDES+=("${DEFAULT_EXCLUDES[@]}")
 
 run() {
     if $DRY_RUN; then
@@ -36,7 +47,7 @@ run() {
 is_excluded() {
     local name="$1"
     for ex in "${EXCLUDES[@]}"; do
-        [[ "$name" == "$ex" ]] && return 0
+        [[ "$name" == $ex ]] && return 0
     done
     return 1
 }
