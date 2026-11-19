@@ -1,21 +1,24 @@
-### More info at https://github.com/pi-hole/docker-pi-hole/ and https://docs.pi-hole.net0
 services:
-  cloudflared:
-    container_name: cloudflared
+  dnscrypt:
+    container_name: dnscrypt
     # Restart on crashes and on reboots
     restart: unless-stopped
-    image: cloudflare/cloudflared:2025.11.1
-    command: proxy-dns
-    environment:
-      - "TUNNEL_DNS_UPSTREAM=https://1.1.1.1/dns-query,https://1.0.0.1/dns-query,https://9.9.9.9/dns-query,https://149.112.112.9/dns-query"
+    healthcheck:
+      test: ["CMD", "dnsprobe", "dnssec.works", "127.0.0.1:5053"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+      start_interval: 2s
+    # Replaces cloudflared, whose proxy-dns command was removed in 2026.2.0
+    image: klutchell/dnscrypt-proxy:latest
+    # Upstreams, port (5053) and listen address are set in the config file
+    volumes:
+      # Lives outside this dir: Pi-hole mounts ./ as /etc/pihole and resets every file there to 0640 on start,
+      # which dnscrypt (uid 65532) can't read (DNS outage after the 2026-11-19 reboot)
+      - /home/hazardoussheep/projects/dnscrypt/dnscrypt-proxy.toml:/config/dnscrypt-proxy.toml:ro
 
-      # Listen on an unprivileged port
-      - "TUNNEL_DNS_PORT=5053"
-
-      # Listen on all interfaces
-      - "TUNNEL_DNS_ADDRESS=0.0.0.0"
-
-    # Attach cloudflared only to the private network
+    # Attach dnscrypt only to the private network (same IP cloudflared had)
     networks:
       pihole_internal:
         ipv4_address: 172.70.9.2
@@ -25,12 +28,11 @@ services:
 
   pihole:
     container_name: pihole
-    image: pihole/pihole:2025.11.1
+    image: pihole/pihole:2026.11.0
     ports:
       - "53:53/tcp"
       - "53:53/udp"
-      - "67:67/udp" #DHCP - uncomment if using it
-      - "500:80/tcp"
+      #- "67:67/udp" #DHCP - uncomment if using it  (disabled 2026-11-19: Pi-hole DHCP is off)
     #  - "443:443/tcp"
     networks:
       pihole_internal:
@@ -53,7 +55,7 @@ services:
     #  - NET_ADMIN
     restart: unless-stopped
     depends_on:
-      - cloudflared
+      - dnscrypt
     labels:
       - "traefik.enable=true"
       - "traefik.http.routers.pihole.entrypoints=http"
@@ -64,6 +66,7 @@ services:
       - "traefik.http.routers.pihole-secure.rule=Host(`piholev6.ahwz.dev`)"
       - "traefik.http.routers.pihole-secure.tls=true"
       - "traefik.http.routers.pihole-secure.service=pihole"
+      - "traefik.http.routers.pihole-secure.middlewares=authelia@docker"
       - "traefik.http.services.pihole.loadbalancer.server.port=80"
       - "traefik.docker.network=public"
       - "traefik.http.middlewares.pihole-admin.redirectregex.regex=^/$"
