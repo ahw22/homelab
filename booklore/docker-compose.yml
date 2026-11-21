@@ -15,10 +15,9 @@ services:
     depends_on:
       mariadb:
         condition: service_healthy
-    ports:
-      - "${BOOKLORE_PORT}:${BOOKLORE_PORT}"
     networks:
       - public
+      - internal
     volumes:
       - ~/projects/booklore/data:/app/data
       - ~/projects/booklore/books:/books
@@ -36,16 +35,18 @@ services:
       - "traefik.http.routers.booklore.entrypoints=http"
       - "traefik.http.routers.booklore.rule=Host(`booklore.ahwz.dev`)"
       - "traefik.http.middlewares.booklore-https-redirect.redirectscheme.scheme=https"
-      - "traefik.http.routers.booklore.middlewares=it-tools-https-redirect"
+      - "traefik.http.routers.booklore.middlewares=booklore-https-redirect"
       - "traefik.http.routers.booklore-secure.entrypoints=https"
       - "traefik.http.routers.booklore-secure.rule=Host(`booklore.ahwz.dev`)"
       - "traefik.http.routers.booklore-secure.tls=true"
       - "traefik.http.routers.booklore-secure.tls.certresolver=cloudflare"
       - "traefik.http.routers.booklore-secure.service=booklore"
+      # Temporary (2026-10-26): Authelia in front until upstream fixes the Tomcat auth-bypass CVEs (tomcat-embed-core 11.0.24)
+      - "traefik.http.routers.booklore-secure.middlewares=authelia@docker"
       - "traefik.http.services.booklore.loadbalancer.server.port=6060"
 
   mariadb:
-    image: lscr.io/linuxserver/mariadb:11.4.5
+    image: lscr.io/linuxserver/mariadb:11.8.10
     container_name: booklore_db
     environment:
       - PUID=${DB_USER_ID}
@@ -59,7 +60,7 @@ services:
       - ~/projects/booklore/mariadb/config:/config
     restart: unless-stopped
     networks:
-      - public
+      - internal
     healthcheck:
       test: [ "CMD", "mariadb-admin", "ping", "-h", "localhost" ]
       interval: 5s
@@ -69,3 +70,5 @@ services:
 networks:
   public:
     external: true
+  internal:
+    internal: true

@@ -1,0 +1,40 @@
+---
+# Read-only gateway to the Docker API, so services that only need to *see* containers
+# (log collector, dashboards, Traefik) don't get the raw socket, which is root on the host.
+# Only GET requests to the sections enabled below are allowed; everything else returns 403.
+services:
+  socket-proxy:
+    image: tecnativa/docker-socket-proxy:3.4
+    container_name: socket-proxy
+    environment:
+      CONTAINERS: 1   # list/inspect containers and read their logs
+      EVENTS: 1       # container start/stop events
+      NETWORKS: 1     # list networks (Alloy's container discovery labels them)
+      INFO: 1
+      VERSION: 1
+      PING: 1
+      POST: 0         # no writes of any kind
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - ./haproxy.cfg.template:/usr/local/etc/haproxy/haproxy.cfg.template:ro
+    networks:
+      - socket-proxy
+    read_only: true
+    tmpfs:
+      - /run
+      - /tmp   # the entrypoint writes haproxy.cfg here at startup
+    security_opt:
+      - no-new-privileges:true
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://localhost:2375/_ping"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+      start_interval: 2s
+
+networks:
+  socket-proxy:
+    name: socket-proxy
+    internal: true
