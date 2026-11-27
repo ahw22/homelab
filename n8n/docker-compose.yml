@@ -1,8 +1,15 @@
 services:
   n8n:
-    image: docker.n8n.io/n8nio/n8n
+    image: docker.n8n.io/n8nio/n8n:2.49.7  # pinned: latest is 3.x (major) since 2026-10-27
     container_name: n8n
     restart: always
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://localhost:5678/healthz"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 60s
+      start_interval: 2s
     labels:
       - traefik.enable=true
       - traefik.http.routers.n8n.rule=Host(`${SUBDOMAIN}.${DOMAIN_NAME}`)
@@ -17,8 +24,9 @@ services:
       - traefik.http.middlewares.n8n.headers.SSLHost=${DOMAIN_NAME}
       - traefik.http.middlewares.n8n.headers.STSIncludeSubdomains=true
       - traefik.http.middlewares.n8n.headers.STSPreload=true
-      - traefik.http.routers.n8n.middlewares=n8n@docker
+      - traefik.http.routers.n8n.middlewares=n8n@docker,authelia@docker
       - traefik.http.services.n8n.loadbalancer.server.scheme=http
+      - traefik.docker.network=public
     #  - traefik.http.routers.n8n.middlewares=authelia@docker
     environment:
       - N8N_HOST=${SUBDOMAIN}.${DOMAIN_NAME}
@@ -34,6 +42,7 @@ services:
       - n8n_data:/home/node/.n8n
     networks:
       - public
+      - ollama
 
 volumes:
   traefik_data:
@@ -43,4 +52,6 @@ volumes:
 
 networks:
   public: # traefik network name (docker)
+    external: true
+  ollama:
     external: true

@@ -2,7 +2,7 @@
 services:
   vaultwarden:
     container_name: vaultwarden
-    image: vaultwarden/server:latest
+    image: vaultwarden/server:1.37.5-alpine
     volumes:
       - '/home/hazardoussheep/projects/vaultwarden/:/data/'
     restart: unless-stopped
