@@ -1,0 +1,33 @@
+services:
+  actualbudget:
+    image: actualbudget/actual-server:26.12.0
+    container_name: actualbudget
+    restart: unless-stopped
+    volumes:
+      - ./data:/data
+    networks:
+      - public
+    labels:
+      - "traefik.enable=true"
+      - "traefik.docker.network=public"
+      - "traefik.http.routers.actualbudget.entrypoints=http"
+      - "traefik.http.routers.actualbudget.rule=Host(`budget.ahwz.dev`)"
+      - "traefik.http.middlewares.actualbudget-https-redirect.redirectscheme.scheme=https"
+      - "traefik.http.routers.actualbudget.middlewares=actualbudget-https-redirect"
+      - "traefik.http.routers.actualbudget-secure.entrypoints=https"
+      - "traefik.http.routers.actualbudget-secure.rule=Host(`budget.ahwz.dev`)"
+      - "traefik.http.routers.actualbudget-secure.tls=true"
+      - "traefik.http.routers.actualbudget-secure.tls.certresolver=cloudflare"
+      - "traefik.http.routers.actualbudget-secure.service=actualbudget"
+      - "traefik.http.routers.actualbudget-secure.middlewares=authelia@docker"
+      - "traefik.http.services.actualbudget.loadbalancer.server.port=5006"
+    healthcheck:
+      test: ['CMD-SHELL', 'node src/scripts/health-check.js']
+      interval: 60s
+      timeout: 10s
+      retries: 3
+      start_period: 20s
+
+networks:
+  public:
+    external: true

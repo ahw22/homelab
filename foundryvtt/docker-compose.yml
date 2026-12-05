@@ -4,9 +4,14 @@ secrets:
 
 services:
   foundry:
-    image: felddy/foundryvtt:13
+    image: felddy/foundryvtt:14
     container_name: foundry
     hostname: foundry
+    environment:
+      # 14.371 checks the websocket Origin: tell Foundry its public address behind Traefik
+      FOUNDRY_HOSTNAME: foundry.ahwz.dev
+      FOUNDRY_PROXY_PORT: "443"
+      FOUNDRY_PROXY_SSL: "true"
     restart: unless-stopped
     volumes:
       - type: bind

@@ -1,15 +1,11 @@
 ---
 services:
   gotify:
-    image: gotify/server
+    image: gotify/server:3.2.0
     container_name: gotify
     volumes:
       - ./:/app/data
     restart: unless-stopped
-    command:
-      - "--entryPoints.https-external.transport.respondingTimeouts.readTimeout=420"
-      - "--entryPoints.https-external.transport.respondingTimeouts.writeTimeout=420"
-      - "--entryPoints.https-external.transport.respondingTimeouts.idleTimeout=420"
     security_opt:
       - no-new-privileges:true
     networks:
@@ -26,6 +22,8 @@ services:
       - "traefik.http.routers.gotify-secure.rule=Host(`gotify.ahwz.dev`)"
       - "traefik.http.routers.gotify-secure.tls=true"
       - "traefik.http.routers.gotify-secure.service=gotify"
+      - "traefik.http.middlewares.gotify-lan.ipallowlist.sourcerange=127.0.0.1/32,::1/128,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16,100.64.0.0/10,fd7a:115c:a1e0::/48,fc00::/7"
+      - "traefik.http.routers.gotify-secure.middlewares=gotify-lan"
       - "traefik.http.services.gotify.loadbalancer.server.port=80"
       - "traefik.docker.network=public"
 
