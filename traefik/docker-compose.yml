@@ -1,9 +1,16 @@
 ---
 services:
   traefik:
-    image: traefik:v3.6.5           
+    image: traefik:v3.7.22           
     container_name: traefik
     restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "traefik", "healthcheck", "--ping"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+      start_interval: 2s
     security_opt:
       - no-new-privileges:true
     ports:
@@ -11,7 +18,9 @@ services:
       - "443:443"                 
       #- "8080:8080"              
     networks:
-      - public                  
+      - public
+      - grafana-web   # private link to Grafana (logs.ahwz.dev)
+      - traefik-api   # private link for Homepage's Traefik widget
     environment:
       - CF_DNS_API_TOKEN=${CF_DNS_API_TOKEN}  
       - CF_API_EMAIL=${CF_API_EMAIL}
@@ -23,6 +32,8 @@ services:
       - /var/run/docker.sock:/var/run/docker.sock
       - ./data/certs/:/var/traefik/certs/:rw
       - /home/hazardoussheep/projects/traefik/logs:/var/log/traefik
+      - /home/hazardoussheep/projects/traefik/plugins-local:/plugins-local:ro
+      - /home/hazardoussheep/projects/traefik/crowdsec-bouncer.key:/crowdsec-bouncer.key:ro
     labels:
       - "traefik.enable=true"
       - "traefik.http.routers.traefik.entrypoints=http"
@@ -33,15 +44,29 @@ services:
       - "traefik.http.routers.traefik.middlewares=traefik-https-redirect"
       - "traefik.http.routers.traefik-secure.entrypoints=https"
       - "traefik.http.routers.traefik-secure.rule=Host(`traefik.ahwz.dev`)"
-      - "traefik.http.routers.traefik-secure.middlewares=traefik-auth"
+      - "traefik.http.routers.traefik-secure.middlewares=authelia@docker"  # was basic auth (traefik-auth)
       - "traefik.http.routers.traefik-secure.tls=true"
       - "traefik.http.routers.traefik-secure.tls.certresolver=cloudflare"
       - "traefik.http.routers.traefik-secure.tls.domains[0].main=ahwz.dev"
       - "traefik.http.routers.traefik-secure.tls.domains[0].sans=*.ahwz.dev"
       - "traefik.http.routers.traefik-secure.service=api@internal"
       - "traefik.http.routers.api.middlewares=authelia@docker"
+      # Read-only API for Homepage's widget: port 8082 (not published), only from the traefik-api network, plus the admin password.
+      - "traefik.http.middlewares.traefik-api-only.ipallowlist.sourcerange=10.255.255.8/29"
+      - "traefik.http.routers.traefik-api.entrypoints=traefik-api"
+      - "traefik.http.routers.traefik-api.rule=PathPrefix(`/api`)"
+      - "traefik.http.routers.traefik-api.service=api@internal"
+      - "traefik.http.routers.traefik-api.middlewares=traefik-api-only,traefik-auth"
 
 
 networks:
   public:
-    external: true   
+    external: true
+  grafana-web:
+    external: true
+  # Only Traefik and Homepage.
+  traefik-api:
+    name: traefik-api
+    ipam:
+      config:
+        - subnet: 10.255.255.8/29

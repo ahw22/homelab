@@ -30,11 +30,17 @@
 # For more extensive installation and update instructions, refer to the
 # documentation.
 
-version: "3.4"
 services:
   broker:
     image: docker.io/library/redis:7
     restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli ping | grep -q PONG"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+      start_interval: 2s
     volumes:
       - redisdata:/data
     networks:
@@ -43,6 +49,13 @@ services:
   db:
     image: docker.io/library/postgres:15
     restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U paperless -d paperless"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 60s
+      start_interval: 2s
     volumes:
       - pgdata:/var/lib/postgresql/data
     environment:
@@ -53,7 +66,7 @@ services:
       paperless:
 
   webserver:
-    image: ghcr.io/paperless-ngx/paperless-ngx:latest
+    image: ghcr.io/paperless-ngx/paperless-ngx:3.6.0
     restart: unless-stopped
     depends_on:
       - db
@@ -73,6 +86,8 @@ services:
       PAPERLESS_TIKA_GOTENBERG_ENDPOINT: http://gotenberg:3000
       PAPERLESS_TIKA_ENDPOINT: http://tika:9998
       PAPERLESS_URL: https://paperless.ahwz.dev
+      # 3.5+: with PAPERLESS_URL set, ALLOWED_HOSTS defaults to that host + localhost; homepage uses the container name
+      PAPERLESS_ALLOWED_HOSTS: "paperless.ahwz.dev,paperless-webserver-1,localhost"
       PAPERLESS_ADMIN_USER: paperless
       PAPERLESS_ADMIN_PASSWORD: ${PAPERLESS_ADMIN_PASSWORD}
       PAPERLESS_APPS: "allauth.socialaccount.providers.openid_connect"
@@ -90,12 +105,20 @@ services:
       - "traefik.http.routers.paperless-secure.tls=true"
       - "traefik.http.routers.paperless-secure.tls.certresolver=cloudflare" # change this to your cert resolver
       - "traefik.http.routers.paperless-secure.service=paperless" 
+      - "traefik.http.routers.paperless-secure.middlewares=authelia@docker"
       - "traefik.http.services.paperless.loadbalancer.server.port=8000"
       - "traefik.docker.network=public"
 
   gotenberg:
-    image: docker.io/gotenberg/gotenberg:7.10
+    image: docker.io/gotenberg/gotenberg:8.40.0
     restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS -o /dev/null http://localhost:3000/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 60s
+      start_interval: 2s
 
     # The gotenberg chromium route is used to convert .eml files. We do not
     # want to allow external content like tracking pixels or even javascript.
@@ -103,12 +126,20 @@ services:
       - "gotenberg"
       - "--chromium-disable-javascript=true"
       - "--chromium-allow-list=file:///tmp/.*"
+      - "--chromium-disable-routes=true"
     networks:
       paperless:
 
   tika:
     image: docker.io/apache/tika:latest
     restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/9998 && printf \"GET /tika HTTP/1.0\\r\\nHost: localhost\\r\\n\\r\\n\" >&3 && head -1 <&3 | grep -q \" 200\""]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 60s
+      start_interval: 2s
     networks:
       paperless:
 

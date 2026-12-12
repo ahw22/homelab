@@ -1,9 +1,12 @@
 ---
 services:
   homepage:
-    image: ghcr.io/benphelps/homepage:latest
+    image: ghcr.io/gethomepage/homepage:v2.10.0   # project moved from benphelps/homepage
     container_name: homepage
     restart: unless-stopped
+    environment:
+      HOMEPAGE_ALLOWED_HOSTS: homepage.ahwz.dev   # required since v1.0
+    env_file: .env   # widget secrets (HOMEPAGE_VAR_*)
     # uncomment if you do not want to run as root
     #user: 1000:1000
     # uncomment if you are not using a reverse proxy
@@ -14,6 +17,7 @@ services:
       - /var/run/docker.sock:/var/run/docker.sock # (optional) For docker integrations
     networks:
       public:
+      traefik-api:   # private link to Traefik's API for the Traefik widget
     labels:
       - "traefik.enable=true"
       - "traefik.http.routers.homepage.entrypoints=http"
@@ -34,4 +38,6 @@ services:
 
 networks:
   public:
+    external: true
+  traefik-api:
     external: true

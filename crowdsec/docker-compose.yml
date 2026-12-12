@@ -1,7 +1,7 @@
 ---
 services:
   crowdsec:
-    image: crowdsecurity/crowdsec:latest
+    image: crowdsecurity/crowdsec:v1.8.3
     container_name: crowdsec
     environment:
       GID: "${GID:-1000}"  # Changed to use default if env var not set
@@ -10,25 +10,21 @@ services:
       - /home/hazardoussheep/projects/crowdsec/db:/var/lib/crowdsec/data/
       - /home/hazardoussheep/projects/crowdsec/config:/etc/crowdsec/
       - /home/hazardoussheep/projects/traefik/logs:/var/log/traefik/:ro
+      # Local brute-force scenarios on Traefik's access log (Authelia, Vaultwarden logins)
+      - /home/hazardoussheep/projects/crowdsec/scenarios-local/authelia-bf.yaml:/etc/crowdsec/scenarios/authelia-bf.yaml:ro
+      - /home/hazardoussheep/projects/crowdsec/scenarios-local/vaultwarden-bf.yaml:/etc/crowdsec/scenarios/vaultwarden-bf.yaml:ro
     networks:
       - public
     security_opt:
       - no-new-privileges:true
     restart: unless-stopped
-
-  bouncer-traefik:
-    image: docker.io/fbonalair/traefik-crowdsec-bouncer:latest
-    container_name: bouncer-traefik
-    environment:
-      CROWDSEC_BOUNCER_API_KEY: "${CROWDSEC_BOUNCER_API_KEY}"
-      CROWDSEC_AGENT_HOST: "${CROWDSEC_AGENT_HOST}"
-    networks:
-      - public
-    depends_on:
-      - crowdsec
-    restart: unless-stopped
-    security_opt:
-      - no-new-privileges:true
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://localhost:8080/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 60s
+      start_interval: 2s
 
 networks:
   public:
