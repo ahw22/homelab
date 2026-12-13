@@ -1,11 +1,13 @@
 # Ignore everything
 *
 
-# Allow .gitignore
-!.gitignore
+# Allow the root .gitignore only (not nested ones, e.g. quizpoints/.gitignore)
+!/.gitignore
 
-# Whitelist readme
-!README.md
+# Whitelist readmes (root + immediate subdirectories) and license
+!/README.md
+!/*/README.md
+!/LICENSE
 
 # But descend into immediate directories ONLY
 !/*/
@@ -15,5 +17,41 @@
 !/*/docker-compose.yaml
 
 # Allow the update script
-!update-all-compose.sh
+!/update-all-compose.sh
 
+# Config-as-code (scanned clean with gitleaks 2026-12-13; secrets come from .env)
+!/traefik/config/
+!/traefik/config/*.yml
+# traefik.yml holds the personal ACME email; keep it out of the public repo
+/traefik/config/traefik.yml
+!/crowdsec/acquis.yaml
+!/crowdsec/scenarios-local/
+!/crowdsec/scenarios-local/*.yaml
+!/logging/alloy/
+!/logging/alloy/config.alloy
+!/logging/grafana/
+!/logging/grafana/provisioning/
+!/logging/grafana/provisioning/*/
+!/logging/grafana/provisioning/*/*.yaml
+!/socket-proxy/haproxy.cfg.template
+
+# ---------------------------------------------------------------------------
+# Never commit these, even if a rule above matches (last match wins).
+# ---------------------------------------------------------------------------
+
+# Backup / snapshot directories
+/quizpoints-backup-*/
+/cve-backups-*/
+/.compose-backups-*/
+
+# Secrets
+.env
+.env.*
+!.env.example
+*.key
+*.pem
+
+# Editor / tool leftovers
+*.bak
+*.bak-*
+*.new
